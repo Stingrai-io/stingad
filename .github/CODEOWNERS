@@ -1,0 +1,17 @@
+# CODEOWNERS — review assignments for this repo.
+# See https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+#
+# Default reviewers for any path not otherwise matched.
+*                            @stingrai-io/maintainers
+
+# Security and release hygiene need extra eyes.
+/SECURITY.md                 @stingrai-io/security
+/.github/workflows/          @stingrai-io/maintainers
+/.goreleaser.yaml            @stingrai-io/maintainers
+/LICENSE                     @stingrai-io/legal
+/NOTICE                      @stingrai-io/legal
+
+# Auth + crypto-adjacent code reviewed by security.
+/internal/auth/              @stingrai-io/security
+/pkg/shadow/                 @stingrai-io/security
+/pkg/adcs/                   @stingrai-io/security

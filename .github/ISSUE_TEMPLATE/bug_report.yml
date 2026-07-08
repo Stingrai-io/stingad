@@ -1,0 +1,61 @@
+name: Bug report
+description: Report a defect in StingAD itself
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing, please confirm:
+        - The bug is in **StingAD**, not in the target environment.
+        - If this is a security vulnerability in StingAD, **do not file here** — see `SECURITY.md`.
+        - You have **redacted any sensitive values** (hostnames, hashes, real credentials) below.
+
+  - type: input
+    id: version
+    attributes:
+      label: stingad version
+      description: Output of `stingad version`
+      placeholder: "StingAD v0.1.0 (commit abc1234, built 2026-05-28)"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operator host OS
+      placeholder: "Ubuntu 22.04 / macOS 14.5 / Windows 11"
+    validations:
+      required: true
+
+  - type: input
+    id: target
+    attributes:
+      label: Target environment (sanitized)
+      description: DC OS version and forest/domain functional level — no real names
+      placeholder: "Windows Server 2019, 2016 FFL"
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Command run
+      description: Redact credentials and any client-identifying values
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include relevant `-v` output. Scrub anything sensitive.
+    validations:
+      required: true

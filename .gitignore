@@ -1,0 +1,8 @@
+# macOS Finder metadata
+.DS_Store
+
+# Editor / IDE cruft
+.vscode/
+.idea/
+*.swp
+*.swo

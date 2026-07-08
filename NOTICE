@@ -1,0 +1,28 @@
+StingAD
+Copyright 2026 Stingrai.io
+
+This product includes software developed at Stingrai.io
+(https://stingrai.io).
+
+"StingAD" and "Stingrai" are trademarks of Stingrai.io. The Apache 2.0
+license does not grant permission to use these names or related branding
+except as required to describe the origin of the software (see Section 6
+of the License).
+
+---
+
+Third-party components used by this product, licensed separately:
+
+  github.com/Azure/go-ntlmssp                  MIT
+  github.com/fatih/color                       MIT
+  github.com/go-ldap/ldap/v3                   MIT
+  github.com/google/uuid                       BSD-3-Clause
+  github.com/hirochachacha/go-smb2             BSD-3-Clause
+  github.com/jcmturner/gokrb5/v8               Apache-2.0
+  github.com/microsoft/go-mssqldb              BSD-3-Clause
+  github.com/spf13/cobra                       Apache-2.0
+  golang.org/x/crypto                          BSD-3-Clause
+  golang.org/x/sys                             BSD-3-Clause
+  software.sslmate.com/src/go-pkcs12           BSD-3-Clause
+
+See go.mod and the upstream projects for full license texts.
