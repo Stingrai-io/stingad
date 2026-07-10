@@ -65,7 +65,7 @@ jobs:
           go-version: '1.25'
           cache: true
 
-      - uses: golangci/golangci-lint-action@v6
+      - uses: golangci/golangci-lint-action@v9
         with:
           version: v1.62
           args: --timeout 5m
