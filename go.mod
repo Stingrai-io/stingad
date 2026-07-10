@@ -13,7 +13,7 @@ require (
 	github.com/microsoft/go-mssqldb v1.7.2
 	github.com/oiweiwei/go-msrpc v1.4.3
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/pflag v1.0.9
+	github.com/spf13/pflag v1.0.10
 	golang.org/x/crypto v0.52.0
 	golang.org/x/sys v0.45.0
 	software.sslmate.com/src/go-pkcs12 v0.7.1
