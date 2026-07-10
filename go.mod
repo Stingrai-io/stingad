@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	github.com/Azure/go-ntlmssp v0.1.0
-	github.com/fatih/color v1.18.0
+	github.com/fatih/color v1.19.0
 	github.com/go-ldap/ldap/v3 v3.4.12
 	github.com/google/uuid v1.6.0
 	github.com/hirochachacha/go-smb2 v1.1.0
