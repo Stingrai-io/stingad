@@ -10,11 +10,13 @@ package auth
 #include <winldap.h>
 #include <winber.h>
 
-// Helper function to perform SSPI bind
-int sspi_bind(LDAP* ld) {
+// Helper function to perform SSPI bind. Returns the winldap ULONG result code
+// so the Go side can keep a single C.ULONG type across ldap_set_option / bind /
+// ldap_err2string (mixing C.int and C.ULONG fails to compile under CGO).
+ULONG sspi_bind(LDAP* ld) {
     // Use ldap_bind_s with current credentials (NULL = use current user's token)
     ULONG result = ldap_bind_s(ld, NULL, NULL, LDAP_AUTH_NEGOTIATE);
-    return (int)result;
+    return result;
 }
 */
 import "C"

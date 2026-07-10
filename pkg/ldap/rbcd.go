@@ -173,7 +173,7 @@ func ClearRBCD(targetComputer string, force bool) error {
 
 	if !force {
 		output.PrintWarning("Use --force flag to confirm clearing RBCD")
-		return fmt.Errorf("operation cancelled (use --force to confirm)")
+		return fmt.Errorf("operation canceled (use --force to confirm)")
 	}
 
 	// Clear the attribute

@@ -111,7 +111,7 @@ func DeleteUser(username string, force bool) error {
 
 	if !force {
 		output.PrintWarning("Use --force flag to confirm deletion")
-		return fmt.Errorf("deletion cancelled (use --force to confirm)")
+		return fmt.Errorf("deletion canceled (use --force to confirm)")
 	}
 
 	// Delete the user

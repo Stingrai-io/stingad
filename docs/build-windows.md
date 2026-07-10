@@ -28,7 +28,7 @@ Use:
 
 Prerequisites:
 
-- Go 1.25+
+- Go 1.26+
 - MinGW-w64 (`choco install mingw`) on `%PATH%`
 
 ```powershell

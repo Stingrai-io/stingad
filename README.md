@@ -59,7 +59,7 @@ it on your `$PATH`.
 
 ### From source
 
-Prerequisites: **Go 1.25+** and `git`. Nothing else — StingAD builds
+Prerequisites: **Go 1.26+** and `git`. Nothing else — StingAD builds
 to a single statically-linked binary with no runtime dependencies, so
 whatever you compile just runs.
 

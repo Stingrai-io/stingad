@@ -30,7 +30,7 @@ make build
 ./stingad version
 ```
 
-Requires **Go 1.25+**. CGO is only needed for the Windows SSPI build
+Requires **Go 1.26+**. CGO is only needed for the Windows SSPI build
 (see `docs/build-windows.md`).
 
 ## Before You Submit a PR

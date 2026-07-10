@@ -54,7 +54,7 @@ type KeyCredential struct {
 	KeyCreationTime             uint64
 }
 
-// bcryptRSAPublicBlob serialises an RSA public key as a BCRYPT_RSAPUBLIC_BLOB:
+// bcryptRSAPublicBlob serializes an RSA public key as a BCRYPT_RSAPUBLIC_BLOB:
 //
 //	"RSA1" | BitLength(u32 LE) | cbPublicExp(u32 LE) | cbModulus(u32 LE) |
 //	cbPrime1(=0) | cbPrime2(=0) | PublicExponent(BE) | Modulus(BE)
