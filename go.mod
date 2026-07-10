@@ -1,6 +1,6 @@
 module github.com/stingrai-io/stingad
 
-go 1.25.0
+go 1.25.7
 
 require (
 	github.com/Azure/go-ntlmssp v0.1.0
@@ -10,7 +10,7 @@ require (
 	github.com/hirochachacha/go-smb2 v1.1.0
 	github.com/jcmturner/gofork v1.7.6
 	github.com/jcmturner/gokrb5/v8 v8.4.4
-	github.com/microsoft/go-mssqldb v1.7.2
+	github.com/microsoft/go-mssqldb v1.10.0
 	github.com/oiweiwei/go-msrpc v1.4.3
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.9
@@ -38,6 +38,7 @@ require (
 	github.com/oiweiwei/go-smb2.fork v1.0.1 // indirect
 	github.com/oiweiwei/gokrb5.fork/v9 v9.0.6 // indirect
 	github.com/rs/zerolog v1.35.1 // indirect
+	github.com/shopspring/decimal v1.4.0 // indirect
 	golang.org/x/net v0.54.0 // indirect
 	golang.org/x/text v0.37.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
