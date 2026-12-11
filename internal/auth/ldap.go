@@ -154,12 +154,7 @@ func (c *Context) Connect() error {
 // It returns the connection, whether the channel is confidential, and a label.
 func (c *Context) dial(server string) (*ldap.Conn, bool, string, error) {
 	dialer := &net.Dialer{Timeout: dialTimeout}
-	// #nosec G402 -- AD DCs present self-signed/internal-CA certs; verification
-	// is opt-in via --ldap-verify-cert. ServerName is set for when it is on.
-	tlsConfig := &tls.Config{
-		InsecureSkipVerify: c.tlsInsecure,
-		ServerName:         server,
-	}
+	tlsConfig := c.TLSConfig(server)
 
 	switch strings.ToLower(c.tlsMode) {
 	case "plaintext", "none", "no-tls":
@@ -186,6 +181,23 @@ func (c *Context) dial(server string) (*ldap.Conn, bool, string, error) {
 		conn, err := dialPlain(server, dialer)
 		return conn, false, "ldap://389 (plaintext)", err
 	}
+}
+
+// TLSConfig returns the TLS settings every LDAP connection to server must use,
+// so a command that dials on its own still honours --ldap-verify-cert.
+func (c *Context) TLSConfig(server string) *tls.Config {
+	// #nosec G402 -- AD DCs present self-signed/internal-CA certs; verification
+	// is opt-in via --ldap-verify-cert. ServerName is set for when it is on.
+	return &tls.Config{
+		InsecureSkipVerify: c.tlsInsecure,
+		ServerName:         server,
+	}
+}
+
+// TLSMode returns the configured LDAP transport mode: "auto", "ldaps",
+// "starttls" or "plaintext".
+func (c *Context) TLSMode() string {
+	return strings.ToLower(c.tlsMode)
 }
 
 func dialPlain(server string, dialer *net.Dialer) (*ldap.Conn, error) {

@@ -1,16 +1,35 @@
 package ldap
 
 import (
-	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-ldap/ldap/v3"
 	"github.com/stingrai-io/stingad/internal/auth"
 	"github.com/stingrai-io/stingad/internal/output"
 )
+
+// Probe results for the signing and channel-binding checks.
+const (
+	probeRequired    = "required"
+	probeNotRequired = "not required"
+	probeUnknown     = "unknown"
+	probeSkipped     = "skipped"
+)
+
+// Ports the probes dial. Variables so tests can point them at a local listener.
+var (
+	ldapPort  = 389
+	ldapsPort = 636
+)
+
+// errNoNTLMCredential means the context holds neither a password nor an NT
+// hash, so no NTLM probe bind is possible.
+var errNoNTLMCredential = errors.New("no password or NT hash to probe with")
 
 // LDAPSecurityStatus represents LDAP security configuration
 type LDAPSecurityStatus struct {
@@ -20,7 +39,9 @@ type LDAPSecurityStatus struct {
 	LDAPSAvailable         bool
 	SigningRequired        bool
 	ChannelBindingRequired bool
-	Vulnerable             bool // True if LDAP relay possible
+	Signing                string // one of the probe* results
+	ChannelBinding         string // one of the probe* results
+	Vulnerable             bool   // True if LDAP relay possible
 	Error                  string
 }
 
@@ -43,40 +64,46 @@ func CheckLDAPSigning() error {
 
 	output.PrintVerbose("Testing LDAP server: %s", server)
 
-	// Test LDAP configurations
-	status := &LDAPSecurityStatus{
-		Server: server,
-	}
-
-	// Test standard LDAP (389)
-	output.PrintVerbose("Testing LDAP (port 389)...")
-	status.LDAPAvailable = testLDAPPort(server, 389)
-	if status.LDAPAvailable {
-		output.PrintVerbose("  ✓ LDAP port 389 is accessible")
-		status.SigningRequired = testLDAPSigning(server, ctx)
-	}
-
-	// Test LDAPS (636)
-	output.PrintVerbose("Testing LDAPS (port 636)...")
-	status.LDAPSAvailable = testLDAPPort(server, 636)
-	if status.LDAPSAvailable {
-		output.PrintVerbose("  ✓ LDAPS port 636 is accessible")
-	}
-
-	// Test channel binding (requires LDAPS)
-	if status.LDAPSAvailable {
-		output.PrintVerbose("Testing channel binding...")
-		status.ChannelBindingRequired = testChannelBinding(server, ctx)
-	}
-
-	// Determine vulnerability
-	// Vulnerable if: LDAP available AND signing not required
-	status.Vulnerable = status.LDAPAvailable && !status.SigningRequired
+	status := checkLDAPSecurity(server, ctx)
 
 	// Display results
 	displayLDAPSecurityStatus(status)
 
 	return nil
+}
+
+// checkLDAPSecurity runs the port, signing and channel-binding probes.
+func checkLDAPSecurity(server string, ctx *auth.Context) *LDAPSecurityStatus {
+	status := &LDAPSecurityStatus{
+		Server:         server,
+		Signing:        probeSkipped,
+		ChannelBinding: probeSkipped,
+	}
+
+	// Test standard LDAP (389)
+	output.PrintVerbose("Testing LDAP (port %d)...", ldapPort)
+	status.LDAPAvailable = testLDAPPort(server, ldapPort)
+	if status.LDAPAvailable {
+		output.PrintVerbose("  ✓ LDAP port %d is accessible", ldapPort)
+		status.Signing = testLDAPSigning(server, ctx)
+	}
+
+	// Test LDAPS (636)
+	output.PrintVerbose("Testing LDAPS (port %d)...", ldapsPort)
+	status.LDAPSAvailable = testLDAPPort(server, ldapsPort)
+	if status.LDAPSAvailable {
+		output.PrintVerbose("  ✓ LDAPS port %d is accessible", ldapsPort)
+		output.PrintVerbose("Testing channel binding...")
+		status.ChannelBinding = testChannelBinding(server, ctx)
+	}
+
+	status.SigningRequired = status.Signing == probeRequired
+	status.ChannelBindingRequired = status.ChannelBinding == probeRequired
+
+	// Vulnerable only when the probe showed an unsigned bind is accepted; a
+	// skipped or failed probe proves nothing either way.
+	status.Vulnerable = status.LDAPAvailable && status.Signing == probeNotRequired
+	return status
 }
 
 // testLDAPPort tests if an LDAP port is accessible
@@ -92,72 +119,106 @@ func testLDAPPort(server string, port int) bool {
 	return true
 }
 
-// testLDAPSigning tests if LDAP signing is required
-func testLDAPSigning(server string, ctx *auth.Context) bool {
-	// Try to bind without signing
+// probeBind authenticates with NTLM, which never puts the password on the
+// wire, and asks for neither signing nor channel binding. A simple bind would
+// send the password itself, readable on plain LDAP and to whoever holds the
+// TLS session on LDAPS, so the probes must never use one.
+func probeBind(conn *ldap.Conn, ctx *auth.Context) error {
+	switch {
+	case ctx.Hash != "" && ctx.Username != "":
+		return conn.NTLMBindWithHash(ctx.Domain, ctx.Username, ctx.Hash)
+	case ctx.Password != "" && ctx.Username != "":
+		return conn.NTLMBind(ctx.Domain, ctx.Username, ctx.Password)
+	default:
+		return errNoNTLMCredential
+	}
+}
+
+// testLDAPSigning tests if LDAP signing is required. The test is an unsigned
+// bind on plain LDAP, so it is skipped when the operator asked for a TLS-only
+// transport.
+func testLDAPSigning(server string, ctx *auth.Context) string {
+	switch ctx.TLSMode() {
+	case "ldaps", "starttls":
+		output.PrintWarning("  Signing check skipped: it needs a bind on plain LDAP (port %d), "+
+			"and --ldaps/--start-tls asks for TLS only. Run without those flags to test signing; "+
+			"the check binds with NTLM, so the password itself is never sent.", ldapPort)
+		return probeSkipped
+	}
+
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	conn, err := ldap.DialURL(
-		fmt.Sprintf("ldap://%s:389", server),
+		fmt.Sprintf("ldap://%s", net.JoinHostPort(server, strconv.Itoa(ldapPort))),
 		ldap.DialWithDialer(dialer),
 	)
 	if err != nil {
 		output.PrintVerbose("  Failed to connect: %v", err)
-		return false
+		return probeUnknown
 	}
 	conn.SetTimeout(30 * time.Second)
 	defer conn.Close()
 
-	// Try simple bind (no signing)
-	bindDN := ctx.Username + "@" + ctx.Domain
-	err = conn.Bind(bindDN, ctx.Password)
-
-	if err != nil {
-		// If bind fails, signing might be required
-		if ldap.IsErrorWithCode(err, ldap.LDAPResultStrongAuthRequired) {
-			output.PrintVerbose("  ✓ Signing IS required (StrongAuthRequired error)")
-			return true
-		}
-		output.PrintVerbose("  Bind failed with error: %v", err)
-		return false
-	}
-
-	// Bind succeeded without signing
-	output.PrintVerbose("  ⚠ Signing NOT required (simple bind succeeded)")
-	return false
+	return classifySigningResult(probeBind(conn, ctx))
 }
 
-// testChannelBinding tests if LDAP channel binding is required
-func testChannelBinding(server string, ctx *auth.Context) bool {
-	// Connect via LDAPS
-	tlsConfig := &tls.Config{
-		InsecureSkipVerify: true, // For testing purposes
+// classifySigningResult reads the outcome of an unsigned NTLM bind on plain LDAP.
+func classifySigningResult(err error) string {
+	switch {
+	case err == nil:
+		output.PrintVerbose("  ⚠ Signing NOT required (unsigned NTLM bind succeeded)")
+		return probeNotRequired
+	case errors.Is(err, errNoNTLMCredential):
+		output.PrintWarning("  Signing check skipped: %v", err)
+		return probeSkipped
+	case ldap.IsErrorWithCode(err, ldap.LDAPResultStrongAuthRequired):
+		output.PrintVerbose("  ✓ Signing IS required (StrongAuthRequired error)")
+		return probeRequired
+	default:
+		output.PrintVerbose("  Bind failed, signing requirement unknown: %v", err)
+		return probeUnknown
 	}
+}
 
+// channelBindingRefusal is the SEC_E_BAD_BINDINGS code a DC puts in the bind
+// error when it requires a channel-binding token the client did not send.
+const channelBindingRefusal = "80090346"
+
+// testChannelBinding tests if LDAP channel binding is required, using the same
+// TLS settings as every other LDAP connection (so --ldap-verify-cert holds).
+func testChannelBinding(server string, ctx *auth.Context) string {
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	conn, err := ldap.DialURL(
-		fmt.Sprintf("ldaps://%s:636", server),
+		fmt.Sprintf("ldaps://%s", net.JoinHostPort(server, strconv.Itoa(ldapsPort))),
 		ldap.DialWithDialer(dialer),
-		ldap.DialWithTLSConfig(tlsConfig),
+		ldap.DialWithTLSConfig(ctx.TLSConfig(server)),
 	)
 	if err != nil {
 		output.PrintVerbose("  Failed to connect to LDAPS: %v", err)
-		return false
+		return probeUnknown
 	}
 	conn.SetTimeout(30 * time.Second)
 	defer conn.Close()
 
-	// Try to bind
-	bindDN := ctx.Username + "@" + ctx.Domain
-	err = conn.Bind(bindDN, ctx.Password)
+	return classifyChannelBindingResult(probeBind(conn, ctx))
+}
 
-	if err != nil {
-		// Channel binding errors would appear here
-		output.PrintVerbose("  LDAPS bind error: %v", err)
-		return true // Assume required if bind fails
+// classifyChannelBindingResult reads the outcome of an NTLM bind over LDAPS
+// sent without a channel-binding token.
+func classifyChannelBindingResult(err error) string {
+	switch {
+	case err == nil:
+		output.PrintVerbose("  NTLM bind without channel binding succeeded")
+		return probeNotRequired
+	case errors.Is(err, errNoNTLMCredential):
+		output.PrintWarning("  Channel binding check skipped: %v", err)
+		return probeSkipped
+	case strings.Contains(strings.ToLower(err.Error()), channelBindingRefusal):
+		output.PrintVerbose("  ✓ Channel binding IS required (%s)", channelBindingRefusal)
+		return probeRequired
+	default:
+		output.PrintVerbose("  LDAPS bind failed, channel binding requirement unknown: %v", err)
+		return probeUnknown
 	}
-
-	output.PrintVerbose("  ✓ LDAPS bind succeeded")
-	return false // Not required if simple bind works
 }
 
 // displayLDAPSecurityStatus displays the LDAP security assessment
@@ -189,18 +250,24 @@ func displayLDAPSecurityStatus(status *LDAPSecurityStatus) {
 	output.PrintInfo("Security Configuration:")
 
 	if status.LDAPAvailable {
-		if status.SigningRequired {
+		switch status.Signing {
+		case probeRequired:
 			output.PrintSuccess("  LDAP Signing:     ✓ REQUIRED")
-		} else {
+		case probeNotRequired:
 			output.PrintError("  LDAP Signing:     ✗ NOT REQUIRED")
+		default:
+			output.PrintWarning("  LDAP Signing:     ? %s", strings.ToUpper(status.Signing))
 		}
 	}
 
 	if status.LDAPSAvailable {
-		if status.ChannelBindingRequired {
+		switch status.ChannelBinding {
+		case probeRequired:
 			output.PrintSuccess("  Channel Binding:  ✓ REQUIRED")
-		} else {
+		case probeNotRequired:
 			output.PrintWarning("  Channel Binding:  ⚠ NOT REQUIRED")
+		default:
+			output.PrintWarning("  Channel Binding:  ? %s", strings.ToUpper(status.ChannelBinding))
 		}
 	}
 
@@ -227,6 +294,8 @@ func displayLDAPSecurityStatus(status *LDAPSecurityStatus) {
 		output.Print("  - Responder for LLMNR/NBT-NS poisoning")
 		output.Print("  - mitm6 for DHCPv6 + DNS poisoning")
 		output.Print("  - Coercion techniques (PetitPotam, PrinterBug)")
+	} else if status.LDAPAvailable && status.Signing != probeRequired {
+		output.PrintWarning("LDAP relay exposure could not be determined (signing check %s).", status.Signing)
 	} else {
 		output.PrintSuccess("✓ LDAP RELAY PROTECTION ENABLED")
 		output.Print("")
@@ -246,7 +315,7 @@ func displayLDAPSecurityStatus(status *LDAPSecurityStatus) {
 		output.Print("  → Security Settings → Local Policies → Security Options")
 		output.Print("  → 'Domain controller: LDAP server signing requirements'")
 		output.Print("  → Set to: 'Require signing'")
-	} else {
+	} else if !status.LDAPAvailable || status.Signing == probeRequired {
 		output.PrintSuccess("Current configuration follows security best practices!")
 	}
 }

@@ -5,6 +5,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- `check-ldap-signing` no longer sends the operator's password. Both of its
+  probes used a simple bind, which put the password in clear on port 389
+  and, on port 636, to any server: they ignored `--ldap-verify-cert`. The
+  probes now bind with NTLM, which never sends the password, and the LDAPS
+  probe uses the same TLS settings as every other command. With `--ldaps`
+  or `--start-tls` the plain-LDAP signing probe is skipped, with a warning.
+- A failed probe now reports the result as unknown instead of declaring the
+  DC vulnerable (signing) or protected (channel binding).
+
 ## [1.0.0] - 2026-07-08
 
 First stable release. The project is now **StingAD** (renamed from its
